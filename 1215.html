@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>智慧垃圾桶紅外線感應模擬實驗室</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Noto Sans TC 與 Inter 字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      background-color: #F0F6F9;
+      color: #1E293B;
+      overscroll-behavior: none;
+    }
+
+    /* 舞台光線背景平滑過渡 */
+    .stage-bg {
+      transition: background 0.7s ease, border-color 0.5s ease;
+    }
+    .light-dark {
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+    }
+    .light-normal {
+      background: linear-gradient(135deg, #F8FAFC 0%, #E2E8F0 100%);
+    }
+    .light-mild_sun {
+      background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 60%, #E0F2FE 100%);
+    }
+    .light-strong_sun {
+      background: linear-gradient(135deg, #FEF08A 0%, #FDE047 35%, #FFEDD5 100%);
+    }
+
+    /* 陽光斜射光束特效 */
+    .sunbeam {
+      pointer-events: none;
+      transition: opacity 0.7s ease;
+    }
+
+    /* 垃圾桶蓋平滑旋轉開合動畫 */
+    #trash-lid {
+      transform-origin: 26px 46px;
+      transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #trash-lid.open {
+      transform: rotate(-72deg);
+    }
+
+    /* LED 橘燈強光干擾閃爍 */
+    @keyframes ledOrangeBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .led-blink {
+      animation: ledOrangeBlink 0.55s ease-in-out infinite;
+    }
+
+    /* 紅外線發射與反射虛線動畫 */
+    @keyframes dashMoveRight {
+      to { stroke-dashoffset: -24; }
+    }
+    @keyframes dashMoveLeft {
+      to { stroke-dashoffset: 24; }
+    }
+    .ir-beam-emit {
+      stroke-dasharray: 7 5;
+      animation: dashMoveRight 0.5s linear infinite;
+    }
+    .ir-beam-reflect {
+      stroke-dasharray: 6 6;
+      animation: dashMoveLeft 0.5s linear infinite;
+    }
+
+    /* 溫度熱輻射波紋擴散動畫 */
+    @keyframes thermalPulse {
+      0% { transform: scale(0.4); opacity: 0.85; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    .thermal-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: thermalPulse 1.7s ease-out infinite;
+    }
+    .thermal-ring-delay-1 { animation-delay: 0.55s; }
+    .thermal-ring-delay-2 { animation-delay: 1.1s; }
+
+    /* 強光干擾閃爍粒子 */
+    @keyframes noiseFlicker {
+      0%, 100% { opacity: 0.25; transform: translateY(0px); }
+      50% { opacity: 0.95; transform: translateY(-4px); }
+    }
+    .sun-noise-dot {
+      animation: noiseFlicker 0.55s ease-in-out infinite;
+    }
+
+    /* 拖曳區防誤觸捲動 */
+    .draggable-zone {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 自訂距離滑桿樣式 */
+    input[type="range"].distance-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #CBD5E1;
+      outline: none;
+    }
+    input[type="range"].distance-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #0D9488;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+    }
+    input[type="range"].distance-slider::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #0D9488;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列與三大模式分頁 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- 標題區 -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-sky-600 flex items-center justify-center text-white text-xl shadow-sm">
+          🗑️
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-800 leading-tight">智慧垃圾桶紅外線感應模擬實驗室</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">國小六年級科技與資訊教育｜紅外線距離反射 × 溫度熱偵測探究</p>
+        </div>
+      </div>
+
+      <!-- 三大模式分頁 -->
+      <nav class="flex bg-slate-100 p-1 rounded-xl gap-1" role="tablist" aria-label="實驗模式切換">
+        <button id="tab-distance" onclick="switchMode('distance')" class="mode-tab px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5">
+          <span>📏</span><span>距離感應模式</span>
+        </button>
+        <button id="tab-temperature" onclick="switchMode('temperature')" class="mode-tab px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5">
+          <span>🌡️</span><span>溫度感應模式</span>
+        </button>
+        <button id="tab-detective" onclick="switchMode('detective')" class="mode-tab px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5">
+          <span>🕵️</span><span>隨機偵探模式</span>
+        </button>
+      </nav>
+
+      <!-- 實驗提示按鈕 -->
+      <button onclick="toggleHintModal(true)" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5">
+        <span>💡</span><span class="hidden md:inline">實驗原理提示</span><span class="md:hidden">提示</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 flex-1 flex flex-col gap-3.5">
+
+    <!-- 隨機偵探模式頂部計分板 (僅在偵探模式顯示) -->
+    <section id="detective-scoreboard" class="hidden bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 text-white rounded-2xl p-3 sm:px-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 flex-wrap">
+        <span class="px-3 py-1 rounded-full bg-white/20 backdrop-blur-xs text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
+          <span>🏅</span><span id="detective-rank">見習偵探</span>
+        </span>
+        <div class="text-xs sm:text-sm font-bold flex items-center gap-3">
+          <span>完美破案：<strong id="score-perfect" class="text-amber-300 text-base">0</strong> / <span id="score-total">0</span> 題</span>
+          <span class="opacity-50">|</span>
+          <span>🔥 連續破案：<strong id="score-streak" class="text-amber-300 text-base">0</strong></span>
+        </div>
+      </div>
+      <button onclick="startNextDetectiveRound()" class="px-3.5 py-1.5 rounded-xl bg-white text-indigo-700 hover:bg-amber-50 font-extrabold text-xs sm:text-sm shadow-sm transition-all active:scale-95 flex items-center gap-1.5">
+        <span>🎲</span><span>下一道隨機案件</span>
+      </button>
+    </section>
+
+    <!-- 上半部核心區：左 7 欄舞台與控制 + 右 5 欄物品箱或偵探鑑識區 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+
+      <!-- 左側：環境光線 + 模擬舞台 + 距離滑桿與透視開關 -->
+      <section class="lg:col-span-7 flex flex-col gap-3">
+
+        <!-- 環境光線控制列 (距離/溫度模式手動控制；偵探模式鎖定顯示本題隨機光線) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <!-- 手動光線切換區 -->
+          <div id="manual-light-bar" class="flex items-center gap-1.5 flex-wrap w-full">
+            <span class="text-xs font-extrabold text-slate-600 mr-1">☀️ 環境光線（手動）：</span>
+            <button onclick="setLight('dark')" data-light="dark" class="light-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all">🌙 暗室陰影</button>
+            <button onclick="setLight('normal')" data-light="normal" class="light-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all">💡 教室日光燈</button>
+            <button onclick="setLight('mild_sun')" data-light="mild_sun" class="light-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all">⛅ 窗邊柔和陽光</button>
+            <button onclick="setLight('strong_sun')" data-light="strong_sun" class="light-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all">☀️ 烈日強光直射</button>
+          </div>
+
+          <!-- 偵探模式鎖定光線標籤 -->
+          <div id="detective-light-bar" class="hidden flex items-center justify-between w-full gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-xs font-extrabold">🎲 本題隨機環境光線</span>
+              <span id="detective-light-name" class="text-sm font-black text-slate-800">💡 教室日光燈</span>
+            </div>
+            <span class="text-[11px] font-bold text-slate-400">（偵探模式鎖定，不可手動切換）</span>
+          </div>
+        </div>
+
+        <!-- 互動實驗舞台 -->
+        <div id="stage-container" class="stage-bg light-normal relative rounded-2xl border-2 border-slate-200 shadow-sm overflow-hidden">
+          
+          <!-- 陽光斜射光束特效 -->
+          <svg id="sunbeam-overlay" class="sunbeam absolute inset-0 w-full h-full opacity-0" preserveAspectRatio="none" viewBox="0 0 800 320">
+            <defs>
+              <linearGradient id="sunGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#FDE047" stop-opacity="0.6" />
+                <stop offset="100%" stop-color="#FEF08A" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            <polygon points="480,0 720,0 520,320 220,320" fill="url(#sunGrad)" />
+            <polygon points="660,0 800,0 750,320 550,320" fill="url(#sunGrad)" />
+          </svg>
+
+          <!-- 舞台頂部狀態列 -->
+          <div class="relative z-10 px-3.5 pt-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="status-badge" class="px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 shadow-sm bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <span id="status-text">待機中（未觸發）</span>
+              </span>
+              <span id="light-warning-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-500 text-white shadow-sm animate-pulse">
+                ⚠️ 烈日紅外線干擾！距離縮短且易誤觸抖動
+              </span>
+            </div>
+
+            <!-- 即時距離顯示 -->
+            <div class="bg-white/95 backdrop-blur-xs px-3 py-1 rounded-xl border border-slate-200 shadow-sm flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-500">物體距離</span>
+              <span id="distance-readout" class="text-base sm:text-lg font-black text-teal-700 tabular-nums">22.0 cm</span>
+            </div>
+          </div>
+
+          <!-- 核心視覺區：垃圾桶 + 紅外線透視層 + 0~35cm 可拖曳軌道 -->
+          <div id="interactive-track" class="draggable-zone relative z-10 h-52 sm:h-60 w-full flex items-end px-3.5 pb-10">
+            
+            <!-- 紅外線透視 SVG 圖層 -->
+            <svg id="ir-overlay" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+
+            <!-- 左側：現代扁平風智慧垃圾桶 SVG -->
+            <div id="trash-can-wrapper" class="relative z-20 flex-shrink-0 w-24 sm:w-28 h-36 sm:h-40 flex flex-col items-center justify-end select-none">
+              <!-- 偵探模式神秘問號徽章 -->
+              <div id="mystery-badge" class="hidden absolute -top-2 right-0 z-30 w-8 h-8 rounded-full bg-indigo-600 text-white font-black text-base flex items-center justify-center shadow-md border-2 border-white animate-bounce">
+                ？
+              </div>
+
+              <svg viewBox="0 0 130 150" class="w-full h-full drop-shadow-md overflow-visible">
+                <!-- 桶蓋 (旋轉軸心在 26, 46) -->
+                <g id="trash-lid">
+                  <rect x="22" y="34" width="82" height="13" rx="4" fill="#0F766E" stroke="#115E59" stroke-width="2.5" />
+                  <rect x="46" y="29" width="34" height="6" rx="3" fill="#14B8A6" stroke="#115E59" stroke-width="2" />
+                  <circle cx="26" cy="46" r="4" fill="#94A3B8" />
+                </g>
+
+                <!-- 垃圾桶主體 -->
+                <path d="M26 48 L100 48 L95 142 L31 142 Z" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.5" stroke-linejoin="round" />
+                <path d="M30 62 L96 62 L94 128 L32 128 Z" fill="#F0FDFA" />
+                <text x="58" y="104" text-anchor="middle" font-size="22" opacity="0.75">♻️</text>
+
+                <!-- 感應控制模組與鏡頭 -->
+                <rect x="86" y="56" width="22" height="48" rx="5" fill="#1E293B" stroke="#475569" stroke-width="2" />
+                <circle cx="108" cy="70" r="5" fill="#0F172A" stroke="#94A3B8" stroke-width="1.5" />
+                <circle cx="108" cy="84" r="5" fill="#0F172A" stroke="#94A3B8" stroke-width="1.5" />
+                <!-- 狀態指示燈：綠燈待機、紅燈觸發、橘燈強光干擾閃爍 -->
+                <circle id="can-led" cx="97" cy="95" r="4.2" fill="#22C55E" stroke="#FFFFFF" stroke-width="1.2" />
+              </svg>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800/80 text-white -mt-1">0 cm 感測頭</span>
+            </div>
+
+            <!-- 右側：0 ~ 35 cm 測量與拖曳軌道 -->
+            <div id="ruler-track" class="relative flex-1 h-36 sm:h-40 ml-1">
+              <!-- 可拖曳的測試物品 -->
+              <div id="draggable-object" class="absolute bottom-4 -translate-x-1/2 z-30 cursor-grab active:cursor-grabbing flex flex-col items-center group" style="left: 62.8%;">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/95 border-2 border-teal-500 shadow-lg flex flex-col items-center justify-center transition-transform group-hover:scale-105 group-active:scale-110">
+                  <span id="stage-obj-icon" class="text-3xl sm:text-4xl leading-none">🖐️</span>
+                  <span id="stage-obj-temp" class="text-[10px] font-extrabold text-amber-700 mt-1 bg-amber-100 px-1.5 rounded">36.5°C</span>
+                </div>
+                <div class="w-0.5 h-5 bg-teal-500"></div>
+                <div class="w-3 h-3 rounded-full bg-teal-600 border-2 border-white shadow -mt-1.5"></div>
+                <span class="text-[10px] font-bold text-teal-800 bg-white/90 px-1.5 py-0.5 rounded shadow-xs mt-0.5 whitespace-nowrap">◀ 左右拖曳 ▶</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部水平直尺 (0 cm ~ 35 cm) -->
+          <div class="relative z-20 bg-white/95 border-t border-slate-300 px-3.5 py-2 flex items-center">
+            <div class="w-24 sm:w-28 flex-shrink-0 text-[10px] sm:text-[11px] font-bold text-slate-500 pr-2 text-right">
+              刻度尺 (cm)
+            </div>
+            <div id="ruler-scale" class="relative flex-1 h-7 ml-1 select-none"></div>
+          </div>
+        </div>
+
+        <!-- 舞台下方控制列：紅外線透視 + 距離滑桿 + 記錄按鈕 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- 紅外線透視開關 -->
+            <label id="xray-label" class="flex items-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 transition-opacity">
+              <input type="checkbox" id="xray-toggle" onchange="toggleXray(this.checked)" class="w-4 h-4 accent-rose-600 rounded cursor-pointer">
+              <span class="text-xs sm:text-sm font-bold text-rose-700">👁️ 紅外線透視</span>
+              <span id="xray-lock-tag" class="hidden text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-bold">答題前鎖定</span>
+            </label>
+
+            <!-- LED 燈號圖例 + 記錄按鈕 -->
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>待機
+                <span class="w-2 h-2 rounded-full bg-rose-500 ml-1"></span>觸發
+                <span class="w-2 h-2 rounded-full bg-amber-500 ml-1"></span>強光干擾
+              </span>
+              <button id="record-btn" onclick="recordCurrentTest()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center gap-1.5">
+                <span>📌</span><span>記錄測試</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 距離滑桿與 -0.5 / +0.5 / -1 / +1 cm 微調 -->
+          <div class="flex items-center gap-2">
+            <button onclick="adjustDistance(-1)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs transition-colors">-1</button>
+            <button onclick="adjustDistance(-0.5)" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition-colors">-0.5</button>
+            <input type="range" id="distance-slider" min="0" max="35" step="0.5" value="22" oninput="setDistance(parseFloat(this.value))" class="distance-slider flex-1" aria-label="調整物體距離" />
+            <button onclick="adjustDistance(0.5)" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition-colors">+0.5</button>
+            <button onclick="adjustDistance(1)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs transition-colors">+1</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右側：物品選擇箱 + (偵探模式時顯示)三關卡鑑識結案報告 -->
+      <aside class="lg:col-span-5 flex flex-col gap-3">
+
+        <!-- 測試物品選擇區 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="toolbox-title" class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+              <span>🧪</span><span>選擇測試物品（共 8 樣）</span>
+            </h2>
+            <span id="toolbox-subtitle" class="text-[11px] font-bold text-slate-400">點擊切換手持物品</span>
+          </div>
+
+          <!-- 物品卡片網格 (一般模式 8 樣；偵探模式僅顯示 3 樣限定道具) -->
+          <div id="object-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2"></div>
+
+          <!-- 目前物品特性小卡 -->
+          <div id="current-obj-info" class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-xs text-slate-600 leading-relaxed"></div>
+        </div>
+
+        <!-- 隨機偵探模式：三關卡綜合鑑識結案報告 (僅在偵探模式顯示) -->
+        <div id="detective-panel" class="hidden bg-white rounded-2xl border-2 border-indigo-200 p-3.5 shadow-sm flex flex-col gap-3">
+          <div class="flex items-center justify-between border-b border-indigo-100 pb-2">
+            <h2 class="text-sm font-extrabold text-indigo-900 flex items-center gap-1.5">
+              <span>📋</span><span>三關卡鑑識結案報告</span>
+            </h2>
+            <span id="test-progress-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+              已測試道具：0 / 2 樣（解鎖提交）
+            </span>
+          </div>
+
+          <!-- 關卡 1：感測核心類型 -->
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-extrabold text-slate-700 flex items-center gap-1">
+              <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 inline-flex items-center justify-center text-[11px]">1</span>
+              <span>感測核心類型判定：這台垃圾桶屬於哪一種？</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2" id="q1-options">
+              <button type="button" onclick="selectAnswer(1, 'distance')" data-val="distance" class="q1-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 text-xs font-bold text-slate-700 transition-all">
+                📏 距離反射型
+              </button>
+              <button type="button" onclick="selectAnswer(1, 'temperature')" data-val="temperature" class="q1-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-orange-50 text-xs font-bold text-slate-700 transition-all">
+                🌡️ 溫度感應型
+              </button>
+            </div>
+          </div>
+
+          <!-- 關卡 2：實測臨界距離判讀 -->
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-extrabold text-slate-700 flex items-start gap-1">
+              <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 inline-flex items-center justify-center text-[11px] flex-shrink-0 mt-0.5">2</span>
+              <span id="q2-prompt">實測臨界距離：請問【手掌】在本題條件下的最遠觸發距離落在哪個區間？</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2" id="q2-options">
+              <!-- 由 JS 動態產生 4 個不重疊的 5cm 區間 -->
+            </div>
+          </div>
+
+          <!-- 關卡 3：未知物品情境預測 -->
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-extrabold text-slate-700 flex items-start gap-1">
+              <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 inline-flex items-center justify-center text-[11px] flex-shrink-0 mt-0.5">3</span>
+              <span id="q3-prompt">未知物品預測：若將【白色紙板】拿到正前方【15 cm】處，桶蓋會打開嗎？</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2" id="q3-options">
+              <button type="button" onclick="selectAnswer(3, 'yes')" data-val="yes" class="q3-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-emerald-50 text-xs font-bold text-slate-700 transition-all">
+                ✅ 會打開
+              </button>
+              <button type="button" onclick="selectAnswer(3, 'no')" data-val="no" class="q3-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-rose-50 text-xs font-bold text-slate-700 transition-all">
+                ❌ 不會打開
+              </button>
+            </div>
+          </div>
+
+          <!-- 提交結案報告按鈕 -->
+          <button id="submit-report-btn" onclick="submitDetectiveReport()" disabled class="w-full py-2.5 rounded-xl bg-slate-300 text-slate-500 font-extrabold text-sm transition-all cursor-not-allowed">
+            🔒 請先移動測試至少 2 種道具並完成 3 題作答
+          </button>
+
+          <!-- 完整破案解析區 (提交後顯示) -->
+          <div id="detective-feedback" class="hidden rounded-xl p-3.5 border text-xs leading-relaxed flex flex-col gap-2">
+            <div id="feedback-header" class="font-black text-sm"></div>
+            <div id="feedback-hidden-info" class="bg-white/80 rounded-lg p-2 border border-slate-200/80 text-slate-700 space-y-0.5"></div>
+            <div id="feedback-details" class="space-y-1.5"></div>
+            <button onclick="startNextDetectiveRound()" class="mt-1 w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95">
+              🎲 挑戰下一道隨機案件
+            </button>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+
+    <!-- 下半部：實驗數據紀錄表 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-sm flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-800 flex items-center gap-1.5">
+            <span>📊</span><span>實驗數據紀錄表</span>
+            <span id="log-count" class="text-xs font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">0 筆</span>
+          </h2>
+          <p class="text-xs text-slate-500">記錄不同物品、環境光與距離下的開蓋結果，可一鍵匯出 CSV（UTF-8 BOM）供試算表繪圖分析。</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="clearLogs()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-xs font-bold border border-slate-200 transition-colors">
+            🗑️ 清除紀錄
+          </button>
+          <button onclick="exportCSV()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1">
+            <span>📥</span><span>匯出 CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-52 overflow-y-auto rounded-xl border border-slate-200">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="bg-slate-50 text-slate-600 sticky top-0 border-b border-slate-200">
+            <tr>
+              <th class="py-2 px-3 font-bold">#</th>
+              <th class="py-2 px-3 font-bold">模式</th>
+              <th class="py-2 px-3 font-bold">測試物品 (溫度)</th>
+              <th class="py-2 px-3 font-bold">環境光線</th>
+              <th class="py-2 px-3 font-bold">距離 (cm)</th>
+              <th class="py-2 px-3 font-bold">是否開蓋</th>
+            </tr>
+          </thead>
+          <tbody id="log-tbody" class="divide-y divide-slate-100">
+            <tr>
+              <td colspan="6" class="py-5 text-center text-slate-400 text-xs">
+                尚未有實驗紀錄，請移動物品並點擊上方「📌 記錄測試」開始蒐集數據！
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 💡 實驗原理提示彈窗 -->
+  <div id="hint-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target === this) toggleHintModal(false)">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-200 flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+          <span>💡</span><span>紅外線感應實驗原理提示</span>
+        </h3>
+        <button onclick="toggleHintModal(false)" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div class="text-xs sm:text-sm text-slate-600 space-y-2.5 leading-relaxed">
+        <div class="p-3 rounded-xl bg-sky-50 border border-sky-100">
+          <p class="font-extrabold text-sky-800 mb-1">📏 距離感應模式（主動式紅外線反射）</p>
+          <p>垃圾桶主動發射紅外線並接收反彈訊號。觸發距離取決於<strong>表面反射率</strong>（與溫度無關）：白色紙板、冰涼鋁罐反射強、距離遠；黑色紙板吸光、透明塑膠袋透光，距離極短。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-orange-50 border border-orange-100">
+          <p class="font-extrabold text-orange-800 mb-1">🌡️ 溫度感應模式（被動式熱紅外線偵測）</p>
+          <p>偵測<strong>高於室溫（約 25°C）</strong>的熱輻射。溫度越高感應越遠（熱水杯 68°C ＞ 暖暖包 50°C ＞ 手掌 36.5°C）；室溫物品與 5°C 冰涼鋁罐皆不會觸發開蓋！</p>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-100">
+          <p class="font-extrabold text-amber-800 mb-1">☀️ 烈日強光干擾與偵探模式小撇步</p>
+          <p>太陽光含有強烈紅外線，直射時會讓有效距離大幅縮短，甚至造成隨機誤觸抖動！在「隨機偵探模式」中，請<strong>多次移動、對照至少 2 樣物品</strong>，才能避開電量衰減與強光陷阱喔。</p>
+        </div>
+      </div>
+      <button onclick="toggleHintModal(false)" class="mt-1 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm transition-colors">
+        我明白了，開始做實驗！
+      </button>
+    </div>
+  </div>
+
+  <!-- 輕量吐司提示 (不使用 alert) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+  <script>
+    // ==========================================
+    // 1. 核心物理常數與 8 種真實生活測試物品
+    // ==========================================
+    const MAX_CM = 35; // 刻度尺最大距離 35 cm
+    const AMBIENT_TEMP = 25; // 標準室溫 25°C
+
+    const TEST_OBJECTS = [
+      {
+        id: 'hand',
+        name: '手掌',
+        icon: '🖐️',
+        temp: 36.5,
+        tempLabel: '36.5°C',
+        tempColor: 'bg-amber-100 text-amber-800',
+        reflect: 0.85,
+        distBase: 23 * 0.85, // 19.55 (~19.6 cm)
+        tempBase: 15.0,
+        transparent: false,
+        desc: '皮膚具中高反射率 (0.85)，且人體體溫高於室溫。'
+      },
+      {
+        id: 'hot_cup',
+        name: '熱水杯',
+        icon: '☕',
+        temp: 68,
+        tempLabel: '68°C',
+        tempColor: 'bg-rose-100 text-rose-800',
+        reflect: 0.80,
+        distBase: 23 * 0.80, // 18.4 cm
+        tempBase: 28.0,
+        transparent: false,
+        desc: '高溫陶瓷杯，熱輻射極強，表面具中高反射率 (0.80)。'
+      },
+      {
+        id: 'warmer',
+        name: '暖暖包',
+        icon: '🔥',
+        temp: 50,
+        tempLabel: '50°C',
+        tempColor: 'bg-orange-100 text-orange-800',
+        reflect: 0.72,
+        distBase: 23 * 0.72, // 16.56 (~16.6 cm)
+        tempBase: 21.5,
+        transparent: false,
+        desc: '高溫發熱袋，熱輻射明顯，不織布表面具中等反射率 (0.72)。'
+      },
+      {
+        id: 'white_paper',
+        name: '白色紙板',
+        icon: '📄',
+        temp: 25,
+        tempLabel: '25°C 室溫',
+        tempColor: 'bg-slate-100 text-slate-600',
+        reflect: 1.00,
+        distBase: 23 * 1.00, // 23.0 cm
+        tempBase: 0,
+        transparent: false,
+        desc: '與室溫相同無熱輻射，但白色表面反射率極高 (1.00)！'
+      },
+      {
+        id: 'gray_notebook',
+        name: '深灰筆記本',
+        icon: '📓',
+        temp: 25,
+        tempLabel: '25°C 室溫',
+        tempColor: 'bg-slate-200 text-slate-700',
+        reflect: 0.50,
+        distBase: 23 * 0.50, // 11.5 cm
+        tempBase: 0,
+        transparent: false,
+        desc: '室溫無熱輻射，深灰封面吸收部分光線，反射率中低 (0.50)。'
+      },
+      {
+        id: 'black_paper',
+        name: '黑色紙板',
+        icon: '⬛',
+        temp: 25,
+        tempLabel: '25°C 室溫',
+        tempColor: 'bg-slate-200 text-slate-800',
+        reflect: 0.22,
+        distBase: 23 * 0.22, // 5.06 (~5.1 cm)
+        tempBase: 0,
+        transparent: false,
+        desc: '室溫無熱輻射，黑色表面大量吸光，反射率極低 (0.22)。'
+      },
+      {
+        id: 'plastic_bag',
+        name: '透明塑膠袋',
+        icon: '🛍️',
+        temp: 25,
+        tempLabel: '25°C 室溫',
+        tempColor: 'bg-slate-100 text-slate-600',
+        reflect: 0.16,
+        distBase: 23 * 0.16, // 3.68 (~3.7 cm)
+        tempBase: 0,
+        transparent: true,
+        desc: '室溫無熱輻射，紅外線幾乎直接穿透，反射率極微弱 (0.16)。'
+      },
+      {
+        id: 'cold_can',
+        name: '冰涼鋁罐',
+        icon: '🥫',
+        temp: 5,
+        tempLabel: '5°C 低溫',
+        tempColor: 'bg-sky-100 text-sky-800',
+        reflect: 0.90,
+        distBase: 23 * 0.90, // 20.7 cm
+        tempBase: 0,
+        transparent: false,
+        desc: '低於室溫無正熱輻射，但金屬鋁罐表面反射率極高 (0.90)！'
+      }
+    ];
+
+    // 4 種環境光線設定
+    const LIGHT_CONFIGS = {
+      dark: {
+        name: '暗室陰影',
+        icon: '🌙',
+        distFactor: 1.06,
+        tempFactor: 1.05,
+        bgClass: 'light-dark',
+        sunOpacity: 0,
+        hasNoise: false
+      },
+      normal: {
+        name: '教室日光燈',
+        icon: '💡',
+        distFactor: 1.00,
+        tempFactor: 1.00,
+        bgClass: 'light-normal',
+        sunOpacity: 0,
+        hasNoise: false
+      },
+      mild_sun: {
+        name: '窗邊柔和陽光',
+        icon: '⛅',
+        distFactor: 0.86,
+        tempFactor: 0.88,
+        bgClass: 'light-mild_sun',
+        sunOpacity: 0.45,
+        hasNoise: false
+      },
+      strong_sun: {
+        name: '烈日強光直射',
+        icon: '☀️',
+        distFactor: 0.62,
+        tempFactor: 0.68,
+        bgClass: 'light-strong_sun',
+        sunOpacity: 0.95,
+        hasNoise: true
+      }
+    };
+
+    // 偵探模式精選 3 樣物品組合 (保證在對應模式下可解且有高鑑別度)
+    const DETECTIVE_COMBOS = [
+      ['hand', 'hot_cup', 'black_paper'],
+      ['hand', 'warmer', 'plastic_bag'],
+      ['cold_can', 'hot_cup', 'black_paper'],
+      ['gray_notebook', 'warmer', 'hand'],
+      ['white_paper', 'cold_can', 'plastic_bag'], // 僅在距離模式使用，避免溫度模式無一物品開蓋
+      ['hand', 'cold_can', 'black_paper'],
+      ['gray_notebook', 'cold_can', 'hot_cup']
+    ];
+
+    // ==========================================
+    // 2. 全域狀態管理
+    // ==========================================
+    const state = {
+      uiMode: 'distance',        // 'distance' | 'temperature' | 'detective'
+      selectedObjId: 'hand',
+      distance: 22.0,
+      light: 'normal',
+      xray: false,
+      isTriggered: false,
+      sunJitterOffset: 0,        // 烈日強光臨界抖動
+      sunFalseTrigger: false,    // 烈日強光偶發雜訊誤觸
+      logs: [],
+
+      // 隨機偵探模式專屬狀態
+      detective: {
+        hiddenMode: 'distance',
+        sensitivity: 1.0,        // 1.0 (正常) | 0.72 (電量偏低衰減)
+        toolboxIds: [],          // 本題限定 3 樣物品 ID
+        testedIds: new Set(),    // 學生已移動到 <=30cm 測試過的物品 ID
+        q2TargetId: null,        // 關卡 2 指定的實測物品
+        q2TrueDist: 0,           // 關卡 2 真實最遠觸發距離
+        q2Intervals: [],         // 關卡 2 的 4 個 5cm 區間選項
+        q2CorrectIdx: 0,         // 關卡 2 正確選項索引
+        q3ChallengeId: null,     // 關卡 3 的未知挑戰物品
+        q3ChallengeDist: 15,     // 關卡 3 的指定測試距離
+        q3TrueThreshold: 0,      // 關卡 3 挑戰物品真實臨界值
+        q3CorrectAnswer: 'no',   // 'yes' | 'no'
+        answers: { q1: null, q2: null, q3: null },
+        submitted: false,
+        score: { perfect: 0, total: 0, streak: 0 }
+      }
+    };
+
+    let sunLoopTimer = null;
+    let isDragging = false;
+
+    // ==========================================
+    // 3. 初始化與刻度尺建置
+    // ==========================================
+    function init() {
+      buildRulerScale();
+      setupDragEvents();
+      switchMode('distance');
+      setLight('normal');
+      startSunInterferenceLoop();
+      window.addEventListener('resize', drawIROverlay);
+    }
+
+    // 繪製 0 ~ 35 cm 清晰刻度尺 (每 1 cm 小刻度、每 5 cm 數字大刻度)
+    function buildRulerScale() {
+      const container = document.getElementById('ruler-scale');
+      container.innerHTML = '';
+      for (let cm = 0; cm <= MAX_CM; cm++) {
+        const pct = (cm / MAX_CM) * 100;
+        const isMajor = cm % 5 === 0;
+        const tick = document.createElement('div');
+        tick.className = 'absolute top-0 flex flex-col items-center -translate-x-1/2';
+        tick.style.left = `${pct}%`;
+        tick.innerHTML = `
+          <div class="${isMajor ? 'h-3 w-0.5 bg-slate-700' : 'h-1.5 w-px bg-slate-300'}"></div>
+          ${isMajor ? `<span class="text-[10px] font-bold text-slate-600 mt-0.5">${cm}</span>` : ''}
+        `;
+        container.appendChild(tick);
+      }
+    }
+
+    function getObjectById(id) {
+      return TEST_OBJECTS.find(o => o.id === id) || TEST_OBJECTS[0];
+    }
+
+    function getEffectiveMode() {
+      return state.uiMode === 'detective' ? state.detective.hiddenMode : state.uiMode;
+    }
+
+    function getEffectiveSensitivity() {
+      return state.uiMode === 'detective' ? state.detective.sensitivity : 1.0;
+    }
+
+    // 計算指定物品在特定條件下的「真實最遠觸發距離 (不含強光瞬時抖動)」
+    function computeTrueThreshold(obj, mode, lightKey, sensitivity) {
+      const lightCfg = LIGHT_CONFIGS[lightKey];
+      if (mode === 'distance') {
+        return Number((obj.distBase * lightCfg.distFactor * sensitivity).toFixed(2));
+      } else {
+        // 溫度模式：高於環境溫度 + 3°C 才觸發
+        if (obj.temp <= AMBIENT_TEMP + 3 || obj.tempBase <= 0) return 0;
+        return Number((obj.tempBase * lightCfg.tempFactor * sensitivity).toFixed(2));
+      }
+    }
+
+    // ==========================================
+    // 4. 模式切換與物品箱渲染
+    // ==========================================
+    function switchMode(mode) {
+      state.uiMode = mode;
+
+      // 更新頂部頁籤樣式
+      document.querySelectorAll('.mode-tab').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-teal-700', 'text-orange-700', 'text-indigo-700', 'shadow-sm');
+        btn.classList.add('text-slate-600', 'hover:text-slate-900');
+      });
+      const activeBtn = document.getElementById(`tab-${mode}`);
+      activeBtn.classList.remove('text-slate-600', 'hover:text-slate-900');
+      activeBtn.classList.add('bg-white', 'shadow-sm');
+      if (mode === 'distance') activeBtn.classList.add('text-teal-700');
+      if (mode === 'temperature') activeBtn.classList.add('text-orange-700');
+      if (mode === 'detective') activeBtn.classList.add('text-indigo-700');
+
+      const isDet = mode === 'detective';
+      document.getElementById('detective-scoreboard').classList.toggle('hidden', !isDet);
+      document.getElementById('detective-panel').classList.toggle('hidden', !isDet);
+      document.getElementById('mystery-badge').classList.toggle('hidden', !isDet);
+      document.getElementById('manual-light-bar').classList.toggle('hidden', isDet);
+      document.getElementById('detective-light-bar').classList.toggle('hidden', !isDet);
+
+      if (isDet) {
+        startNextDetectiveRound();
+      } else {
+        // 距離/溫度模式：解鎖透視、恢復手動光線與全部 8 樣物品
+        setXrayLock(false);
+        renderObjectCards(TEST_OBJECTS.map(o => o.id));
+        if (!TEST_OBJECTS.some(o => o.id === state.selectedObjId)) {
+          state.selectedObjId = 'hand';
+        }
+        updateObjectUI();
+        evaluateSensor();
+      }
+    }
+
+    function setXrayLock(locked) {
+      const toggle = document.getElementById('xray-toggle');
+      const label = document.getElementById('xray-label');
+      const lockTag = document.getElementById('xray-lock-tag');
+      if (locked) {
+        state.xray = false;
+        toggle.checked = false;
+        toggle.disabled = true;
+        label.classList.add('opacity-50', 'cursor-not-allowed');
+        lockTag.classList.remove('hidden');
+      } else {
+        toggle.disabled = false;
+        label.classList.remove('opacity-50', 'cursor-not-allowed');
+        lockTag.classList.add('hidden');
+      }
+      drawIROverlay();
+    }
+
+    function toggleXray(checked) {
+      if (state.uiMode === 'detective' && !state.detective.submitted) return;
+      state.xray = checked;
+      drawIROverlay();
+    }
+
+    // 渲染物品卡片 (一般模式 8 樣；偵探模式 3 樣)
+    function renderObjectCards(allowedIds) {
+      const isDet = state.uiMode === 'detective';
+      document.getElementById('toolbox-title').innerHTML = isDet
+        ? '<span>🧰</span><span>本題限定偵探道具箱（3 樣）</span>'
+        : '<span>🧪</span><span>選擇測試物品（共 8 樣）</span>';
+      document.getElementById('toolbox-subtitle').textContent = isDet
+        ? '請至少移動測試 2 樣道具'
+        : '點擊切換手持物品';
+
+      const grid = document.getElementById('object-grid');
+      grid.className = isDet
+        ? 'grid grid-cols-3 gap-2'
+        : 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2';
+
+      const items = allowedIds.map(id => getObjectById(id));
+      grid.innerHTML = items.map(obj => {
+        const testedMark = isDet && state.detective.testedIds.has(obj.id)
+          ? '<span class="text-[10px] font-extrabold text-emerald-600 bg-emerald-50 px-1.5 rounded">✓已測</span>'
+          : '';
+        return `
+          <button onclick="selectObject('${obj.id}')" id="obj-card-${obj.id}"
+            class="obj-card p-2 rounded-xl border-2 text-left transition-all flex flex-col gap-1 hover:shadow-xs active:scale-95">
+            <div class="flex items-center justify-between w-full gap-1">
+              <span class="text-2xl leading-none">${obj.icon}</span>
+              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${obj.tempColor} whitespace-nowrap">${obj.tempLabel}</span>
+            </div>
+            <div class="flex items-center justify-between w-full mt-0.5">
+              <span class="text-xs font-extrabold text-slate-800">${obj.name}</span>
+              ${testedMark}
+            </div>
+          </button>
+        `;
+      }).join('');
+      updateObjectUI();
+    }
+
+    function selectObject(id) {
+      state.selectedObjId = id;
+      updateObjectUI();
+      // 若切換道具時距離已在 30cm 內，先不自動算測試完成，要求學生實際拖曳/滑動操作
+      evaluateSensor();
+    }
+
+    function updateObjectUI() {
+      const obj = getObjectById(state.selectedObjId);
+      document.querySelectorAll('.obj-card').forEach(card => {
+        card.classList.remove('border-teal-500', 'bg-teal-50/70', 'ring-2', 'ring-teal-200');
+        card.classList.add('border-slate-200', 'bg-white');
+      });
+      const activeCard = document.getElementById(`obj-card-${obj.id}`);
+      if (activeCard) {
+        activeCard.classList.remove('border-slate-200', 'bg-white');
+        activeCard.classList.add('border-teal-500', 'bg-teal-50/70', 'ring-2', 'ring-teal-200');
+      }
+
+      document.getElementById('stage-obj-icon').textContent = obj.icon;
+      const tempBadge = document.getElementById('stage-obj-temp');
+      tempBadge.textContent = obj.tempLabel;
+      tempBadge.className = `text-[10px] font-extrabold mt-1 px-1.5 rounded ${obj.tempColor}`;
+
+      document.getElementById('current-obj-info').innerHTML = `
+        <div class="font-extrabold text-slate-800 mb-0.5">${obj.icon} ${obj.name}（${obj.tempLabel}）</div>
+        <div>${obj.desc}</div>
+      `;
+    }
+
+    // ==========================================
+    // 5. 環境光線控制與烈日強光干擾迴圈
+    // ==========================================
+    function setLight(lightKey) {
+      state.light = lightKey;
+      const cfg = LIGHT_CONFIGS[lightKey];
+
+      const stage = document.getElementById('stage-container');
+      stage.classList.remove('light-dark', 'light-normal', 'light-mild_sun', 'light-strong_sun');
+      stage.classList.add(cfg.bgClass);
+      document.getElementById('sunbeam-overlay').style.opacity = cfg.sunOpacity;
+
+      // 更新手動光線按鈕狀態
+      document.querySelectorAll('.light-btn').forEach(btn => {
+        const active = btn.dataset.light === lightKey;
+        btn.className = active
+          ? 'light-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border-2 border-teal-500 bg-teal-50 text-teal-800 shadow-xs transition-all'
+          : 'light-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-all';
+      });
+
+      // 更新偵探模式光線標籤
+      document.getElementById('detective-light-name').textContent = `${cfg.icon} ${cfg.name}`;
+
+      if (!cfg.hasNoise) {
+        state.sunJitterOffset = 0;
+        state.sunFalseTrigger = false;
+      }
+      evaluateSensor();
+    }
+
+    // 烈日強光直射：每隔數秒可能出現臨界值輕微抖動或短暫偶發雜訊誤觸
+    function startSunInterferenceLoop() {
+      clearInterval(sunLoopTimer);
+      sunLoopTimer = setInterval(() => {
+        if (LIGHT_CONFIGS[state.light].hasNoise) {
+          // 臨界值輕微抖動 (±0.9 cm)
+          state.sunJitterOffset = (Math.random() - 0.5) * 1.8;
+          // 約 14% 機率產生持續 1 秒的強烈紅外線雜訊誤觸
+          if (Math.random() < 0.14) {
+            state.sunFalseTrigger = true;
+            evaluateSensor();
+            setTimeout(() => {
+              state.sunFalseTrigger = false;
+              evaluateSensor();
+            }, 950);
+          } else {
+            evaluateSensor();
+          }
+        }
+      }, 1600);
+    }
+
+    // ==========================================
+    // 6. 拖曳互動、距離同步與感應計算
+    // ==========================================
+    function setDistance(val, fromUserInteraction = true) {
+      const clamped = Math.max(0, Math.min(MAX_CM, Math.round(val * 2) / 2));
+      state.distance = clamped;
+
+      document.getElementById('distance-slider').value = clamped;
+      document.getElementById('distance-readout').textContent = `${clamped.toFixed(1)} cm`;
+      document.getElementById('draggable-object').style.left = `${(clamped / MAX_CM) * 100}%`;
+
+      // 偵探模式防亂猜門檻：拉動到 30 cm 以內算測試完成該樣道具
+      if (fromUserInteraction && state.uiMode === 'detective' && !state.detective.submitted && clamped <= 30) {
+        if (!state.detective.testedIds.has(state.selectedObjId)) {
+          state.detective.testedIds.add(state.selectedObjId);
+          renderObjectCards(state.detective.toolboxIds);
+          updateDetectiveSubmitButton();
+        }
+      }
+
+      evaluateSensor();
+    }
+
+    function adjustDistance(delta) {
+      setDistance(state.distance + delta, true);
+    }
+
+    function setupDragEvents() {
+      const track = document.getElementById('ruler-track');
+      const objEl = document.getElementById('draggable-object');
+
+      const updateFromClientX = (clientX) => {
+        const rect = track.getBoundingClientRect();
+        const ratio = (clientX - rect.left) / rect.width;
+        setDistance(ratio * MAX_CM, true);
+      };
+
+      objEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        objEl.setPointerCapture(e.pointerId);
+        updateFromClientX(e.clientX);
+      });
+
+      track.addEventListener('pointerdown', (e) => {
+        if (e.target === track) {
+          isDragging = true;
+          updateFromClientX(e.clientX);
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        updateFromClientX(e.clientX);
+      });
+
+      window.addEventListener('pointerup', () => {
+        isDragging = false;
+      });
+    }
+
+    function evaluateSensor() {
+      const obj = getObjectById(state.selectedObjId);
+      const mode = getEffectiveMode();
+      const sens = getEffectiveSensitivity();
+      const lightCfg = LIGHT_CONFIGS[state.light];
+
+      const baseThreshold = computeTrueThreshold(obj, mode, state.light, sens);
+      let effectiveThreshold = baseThreshold;
+      if (lightCfg.hasNoise && baseThreshold > 0) {
+        effectiveThreshold = Math.max(0, baseThreshold + state.sunJitterOffset);
+      }
+
+      const normalTrigger = baseThreshold > 0 && state.distance <= effectiveThreshold;
+      const triggered = normalTrigger || (lightCfg.hasNoise && state.sunFalseTrigger);
+      state.isTriggered = triggered;
+
+      // 更新垃圾桶蓋開合
+      const lid = document.getElementById('trash-lid');
+      lid.classList.toggle('open', triggered);
+
+      // 更新 LED 指示燈：綠燈待機、紅燈觸發、橘燈強光干擾閃爍
+      const led = document.getElementById('can-led');
+      led.classList.remove('led-blink');
+      if (lightCfg.hasNoise && state.sunFalseTrigger) {
+        led.setAttribute('fill', '#F59E0B'); // 橘燈閃爍
+        led.classList.add('led-blink');
+      } else if (triggered) {
+        led.setAttribute('fill', '#EF4444'); // 紅燈觸發
+      } else if (lightCfg.hasNoise) {
+        led.setAttribute('fill', '#F59E0B'); // 烈日待機橘燈微閃提示干擾
+        led.classList.add('led-blink');
+      } else {
+        led.setAttribute('fill', '#22C55E'); // 綠燈待機
+      }
+
+      // 更新狀態標籤
+      const statusBadge = document.getElementById('status-badge');
+      const statusDot = document.getElementById('status-dot');
+      const statusText = document.getElementById('status-text');
+
+      if (lightCfg.hasNoise && state.sunFalseTrigger && !normalTrigger) {
+        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 shadow-sm bg-amber-100 text-amber-800 border border-amber-300';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping';
+        statusText.textContent = '強光雜訊誤觸開啟！';
+      } else if (triggered) {
+        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 shadow-sm bg-rose-100 text-rose-800 border border-rose-300';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+        statusText.textContent = '已觸發開蓋！';
+      } else {
+        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 shadow-sm bg-emerald-100 text-emerald-800 border border-emerald-200';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        statusText.textContent = '待機中（未觸發）';
+      }
+
+      // 強光警示標籤
+      document.getElementById('light-warning-badge').classList.toggle('hidden', !lightCfg.hasNoise);
+
+      drawIROverlay();
+    }
+
+    // ==========================================
+    // 7. 紅外線透視動畫繪製
+    // ==========================================
+    function drawIROverlay() {
+      const svg = document.getElementById('ir-overlay');
+      svg.innerHTML = '';
+
+      if (!state.xray) return;
+      if (state.uiMode === 'detective' && !state.detective.submitted) return;
+
+      const trackContainer = document.getElementById('interactive-track');
+      const canWrapper = document.getElementById('trash-can-wrapper');
+      const objEl = document.getElementById('draggable-object');
+
+      const cRect = trackContainer.getBoundingClientRect();
+      const canRect = canWrapper.getBoundingClientRect();
+      const objRect = objEl.getBoundingClientRect();
+
+      const sensorX = (canRect.right - cRect.left) - 10;
+      const sensorY = (canRect.bottom - cRect.top) - 68;
+      const objCenterX = (objRect.left + objRect.width / 2) - cRect.left;
+      const objCenterY = (objRect.top + 36) - cRect.top;
+
+      const obj = getObjectById(state.selectedObjId);
+      const mode = getEffectiveMode();
+
+      if (mode === 'distance') {
+        const emitLine = `<line x1="${sensorX}" y1="${sensorY - 4}" x2="${objCenterX - 24}" y2="${objCenterY - 4}" stroke="#EF4444" stroke-width="3" class="ir-beam-emit" />`;
+        const refOpacity = Math.max(0.15, obj.reflect);
+        const reflectLine = `<line x1="${objCenterX - 24}" y1="${sensorY + 8}" x2="${sensorX}" y2="${sensorY + 8}" stroke="#F97316" stroke-width="${obj.reflect >= 0.5 ? 3 : 1.5}" stroke-opacity="${refOpacity}" class="ir-beam-reflect" />`;
+
+        let passThrough = '';
+        if (obj.transparent) {
+          passThrough = `<line x1="${objCenterX + 24}" y1="${sensorY - 4}" x2="${cRect.width - 10}" y2="${sensorY - 4}" stroke="#EF4444" stroke-width="2" stroke-opacity="0.55" class="ir-beam-emit" />`;
+        }
+
+        let noiseDots = '';
+        if (LIGHT_CONFIGS[state.light].hasNoise) {
+          for (let i = 0; i < 6; i++) {
+            const nx = sensorX + 22 + i * 34;
+            const ny = sensorY - 18 + (i % 2 === 0 ? -10 : 18);
+            noiseDots += `<circle cx="${nx}" cy="${ny}" r="3.5" fill="#F59E0B" class="sun-noise-dot" style="animation-delay:${i * 0.12}s" />`;
+          }
+        }
+        svg.innerHTML = emitLine + reflectLine + passThrough + noiseDots;
+      } else {
+        if (obj.temp > AMBIENT_TEMP + 3) {
+          const maxRadius = Math.min(175, (obj.temp - AMBIENT_TEMP) * 3.6 + 25);
+          const color = obj.temp >= 50 ? '#EA580C' : '#F97316';
+          svg.innerHTML = `
+            <circle cx="${objCenterX}" cy="${objCenterY}" r="${maxRadius}" fill="none" stroke="${color}" stroke-width="3" class="thermal-ring" />
+            <circle cx="${objCenterX}" cy="${objCenterY}" r="${maxRadius}" fill="none" stroke="${color}" stroke-width="2.5" class="thermal-ring thermal-ring-delay-1" />
+            <circle cx="${objCenterX}" cy="${objCenterY}" r="${maxRadius}" fill="none" stroke="${color}" stroke-width="2" class="thermal-ring thermal-ring-delay-2" />
+          `;
+        } else {
+          svg.innerHTML = `<text x="${objCenterX}" y="${objCenterY - 40}" text-anchor="middle" font-size="11" font-weight="700" fill="#64748B">無高於室溫的熱輻射</text>`;
+        }
+      }
+    }
+
+    // ==========================================
+    // 8. 隨機偵探模式：高難度三關卡出題與評分系統
+    // ==========================================
+    function pickWeightedRandomLight() {
+      // 提高窗邊柔和陽光(30%)與烈日強光直射(35%)機率
+      const r = Math.random();
+      if (r < 0.15) return 'dark';
+      if (r < 0.35) return 'normal';
+      if (r < 0.65) return 'mild_sun';
+      return 'strong_sun';
+    }
+
+    function startNextDetectiveRound() {
+      const det = state.detective;
+      det.submitted = false;
+      det.testedIds = new Set();
+      det.answers = { q1: null, q2: null, q3: null };
+
+      // 1) 隨機抽取隱藏核心類型、電量靈敏度、隨機環境光線
+      det.hiddenMode = Math.random() < 0.5 ? 'distance' : 'temperature';
+      det.sensitivity = Math.random() < 0.5 ? 1.0 : 0.72;
+      const randLight = pickWeightedRandomLight();
+
+      // 2) 挑選保證可解的 3 樣道具組合 (溫度模式須至少含 1 樣高溫物品)
+      const validCombos = DETECTIVE_COMBOS.filter(combo => {
+        if (det.hiddenMode === 'temperature') {
+          return combo.some(id => getObjectById(id).tempBase > 0);
+        }
+        return true;
+      });
+      det.toolboxIds = [...validCombos[Math.floor(Math.random() * validCombos.length)]];
+
+      // 3) 生成關卡 2：挑選 1 樣「確實會開蓋」的物品，設計 4 個無邊界爭議的 5cm 區間
+      const triggeringItems = det.toolboxIds
+        .map(id => getObjectById(id))
+        .filter(obj => computeTrueThreshold(obj, det.hiddenMode, randLight, det.sensitivity) >= 3.5);
+      const q2Obj = triggeringItems[Math.floor(Math.random() * triggeringItems.length)];
+      det.q2TargetId = q2Obj.id;
+      det.q2TrueDist = computeTrueThreshold(q2Obj, det.hiddenMode, randLight, det.sensitivity);
+
+      // 計算讓真實距離落在區間中央的起點 (確保距離區間上下界皆 >= 1.2cm)
+      const idealStart = Math.max(0, Math.round(det.q2TrueDist - 2.5));
+      // 在 4 個連續 5cm 區間中隨機決定正確答案的位置 (0~3)，並避免區間小於 0 或超過 35
+      let correctPos = Math.floor(Math.random() * 4);
+      while (idealStart - correctPos * 5 < 0) correctPos--;
+      while (idealStart + (4 - correctPos) * 5 > 35 && correctPos < 3) correctPos++;
+
+      const baseStart = Math.max(0, idealStart - correctPos * 5);
+      det.q2Intervals = [];
+      det.q2CorrectIdx = correctPos;
+      for (let i = 0; i < 4; i++) {
+        const s = baseStart + i * 5;
+        const e = s + 5;
+        det.q2Intervals.push({ start: s, end: e, label: `${s.toFixed(1)} ~ ${e.toFixed(1)} cm` });
+      }
+
+      // 4) 生成關卡 3：從「未出現在本題道具箱」的剩餘物品中挑 1 樣，距離與真實臨界值相差 >= 4.5 cm
+      const remainingObjs = TEST_OBJECTS.filter(o => !det.toolboxIds.includes(o.id));
+      let chosenObj = remainingObjs[0];
+      let chosenDist = 15;
+      let chosenThresh = 0;
+
+      // 隨機打亂剩餘物品，找出一個有乾淨安全距離的題目
+      const shuffled = [...remainingObjs].sort(() => Math.random() - 0.5);
+      for (const cand of shuffled) {
+        const thresh = computeTrueThreshold(cand, det.hiddenMode, randLight, det.sensitivity);
+        const possibleDists = [];
+        for (let d = 5; d <= 30; d += 1) {
+          if (Math.abs(d - thresh) >= 4.5) {
+            possibleDists.push(d);
+          }
+        }
+        if (possibleDists.length > 0) {
+          chosenObj = cand;
+          chosenThresh = thresh;
+          // 若該物品會觸發，優先平均挑選「會開」或「不會開」的距離
+          const yesDists = possibleDists.filter(d => d < thresh);
+          const noDists = possibleDists.filter(d => d > thresh);
+          if (yesDists.length > 0 && noDists.length > 0) {
+            const pickYes = Math.random() < 0.5;
+            const pool = pickYes ? yesDists : noDists;
+            chosenDist = pool[Math.floor(Math.random() * pool.length)];
+          } else {
+            chosenDist = possibleDists[Math.floor(Math.random() * possibleDists.length)];
+          }
+          break;
+        }
+      }
+
+      det.q3ChallengeId = chosenObj.id;
+      det.q3ChallengeDist = chosenDist;
+      det.q3TrueThreshold = chosenThresh;
+      det.q3CorrectAnswer = (chosenThresh > 0 && chosenDist < chosenThresh) ? 'yes' : 'no';
+
+      // 5) 套用 UI 狀態
+      setXrayLock(true);
+      state.selectedObjId = det.toolboxIds[0];
+      setLight(randLight);
+      setDistance(32.0, false); // 每題開始將物品放在 32 cm 遠處，避免直接誤觸
+      renderObjectCards(det.toolboxIds);
+      renderDetectiveQuestions();
+      document.getElementById('detective-feedback').classList.add('hidden');
+      updateDetectiveSubmitButton();
+    }
+
+    function renderDetectiveQuestions() {
+      const det = state.detective;
+      const q2Obj = getObjectById(det.q2TargetId);
+      const q3Obj = getObjectById(det.q3ChallengeId);
+
+      // 重置關卡 1 按鈕
+      document.querySelectorAll('.q1-btn').forEach(btn => {
+        btn.disabled = false;
+        btn.className = 'q1-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-sky-50 text-xs font-bold text-slate-700 transition-all';
+      });
+
+      // 渲染關卡 2 題目與 4 個區間選項
+      document.getElementById('q2-prompt').innerHTML =
+        `實測臨界距離：請問 <strong class="text-indigo-700">${q2Obj.icon} ${q2Obj.name}</strong> 在本題條件下的「最遠觸發距離」落在哪個區間？`;
+      document.getElementById('q2-options').innerHTML = det.q2Intervals.map((iv, idx) => `
+        <button type="button" onclick="selectAnswer(2, ${idx})" data-val="${idx}"
+          class="q2-btn py-2 px-2 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-indigo-50 text-xs font-bold text-slate-700 transition-all tabular-nums">
+          ${iv.label}
+        </button>
+      `).join('');
+
+      // 渲染關卡 3 題目與按鈕
+      document.getElementById('q3-prompt').innerHTML =
+        `未知物品預測：若將未出現的 <strong class="text-teal-700">${q3Obj.icon} ${q3Obj.name} (${q3Obj.tempLabel})</strong> 拿到正前方 <strong class="text-rose-600">${det.q3ChallengeDist} cm</strong> 處，桶蓋會打開嗎？`;
+      document.querySelectorAll('.q3-btn').forEach(btn => {
+        btn.disabled = false;
+        btn.className = 'q3-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-emerald-50 text-xs font-bold text-slate-700 transition-all';
+      });
+    }
+
+    function selectAnswer(qNum, val) {
+      if (state.detective.submitted) return;
+      state.detective.answers[`q${qNum}`] = val;
+
+      document.querySelectorAll(`.q${qNum}-btn`).forEach(btn => {
+        const isSelected = String(btn.dataset.val) === String(val);
+        btn.className = isSelected
+          ? `q${qNum}-btn py-2 px-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 text-xs font-extrabold shadow-xs transition-all`
+          : `q${qNum}-btn py-2 px-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-600 transition-all`;
+      });
+
+      updateDetectiveSubmitButton();
+    }
+
+    function updateDetectiveSubmitButton() {
+      const det = state.detective;
+      const testedCount = det.testedIds.size;
+      const badge = document.getElementById('test-progress-badge');
+      const btn = document.getElementById('submit-report-btn');
+
+      if (testedCount >= 2) {
+        badge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        badge.textContent = `✓ 已測試道具：${testedCount} / 3 樣（已達門檻）`;
+      } else {
+        badge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        badge.textContent = `已測試道具：${testedCount} / 2 樣（移至 30cm 內）`;
+      }
+
+      const allAnswered = det.answers.q1 !== null && det.answers.q2 !== null && det.answers.q3 !== null;
+      const canSubmit = !det.submitted && testedCount >= 2 && allAnswered;
+
+      btn.disabled = !canSubmit;
+      if (det.submitted) {
+        btn.className = 'hidden';
+      } else if (canSubmit) {
+        btn.className = 'w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white font-extrabold text-sm shadow-sm transition-all cursor-pointer';
+        btn.textContent = '📨 提交鑑識結案報告';
+      } else {
+        btn.className = 'w-full py-2.5 rounded-xl bg-slate-200 text-slate-500 font-extrabold text-xs sm:text-sm cursor-not-allowed';
+        btn.textContent = testedCount < 2
+          ? `🔒 請先將至少 2 種道具移動至 30cm 內測試（目前 ${testedCount}/2）`
+          : '🔒 請完成上方全部 3 個關卡的作答';
+      }
+    }
+
+    function submitDetectiveReport() {
+      const det = state.detective;
+      if (det.submitted) return;
+      det.submitted = true;
+      det.score.total += 1;
+
+      const ok1 = det.answers.q1 === det.hiddenMode;
+      const ok2 = det.answers.q2 === det.q2CorrectIdx;
+      const ok3 = det.answers.q3 === det.q3CorrectAnswer;
+      const perfect = ok1 && ok2 && ok3;
+
+      if (perfect) {
+        det.score.perfect += 1;
+        det.score.streak += 1;
+      } else {
+        det.score.streak = 0;
+      }
+
+      // 更新計分板與稱號
+      document.getElementById('score-perfect').textContent = det.score.perfect;
+      document.getElementById('score-total').textContent = det.score.total;
+      document.getElementById('score-streak').textContent = det.score.streak;
+      const p = det.score.perfect;
+      let rank = '見習偵探';
+      if (p >= 6) rank = '紅外線神探';
+      else if (p >= 4) rank = '資深品管師';
+      else if (p >= 2) rank = '變因觀察員';
+      document.getElementById('detective-rank').textContent = rank;
+
+      // 鎖定選項按鈕，並自動解鎖且開啟紅外線透視讓學生驗證
+      document.querySelectorAll('.q1-btn, .q2-btn, .q3-btn').forEach(b => b.disabled = true);
+      setXrayLock(false);
+      state.xray = true;
+      document.getElementById('xray-toggle').checked = true;
+      drawIROverlay();
+      updateDetectiveSubmitButton();
+
+      // 組合完整破案解析
+      const fbBox = document.getElementById('detective-feedback');
+      const fbHeader = document.getElementById('feedback-header');
+      const fbHidden = document.getElementById('feedback-hidden-info');
+      const fbDetails = document.getElementById('feedback-details');
+
+      fbBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'bg-amber-50', 'border-amber-300');
+      if (perfect) {
+        fbBox.classList.add('bg-emerald-50', 'border-emerald-300');
+        fbHeader.className = 'font-black text-sm text-emerald-800';
+        fbHeader.textContent = '🎉 三關全對！完美破案！（已自動開啟紅外線透視供驗證）';
+      } else {
+        fbBox.classList.add('bg-amber-50', 'border-amber-300');
+        fbHeader.className = 'font-black text-sm text-amber-900';
+        fbHeader.textContent = '🔍 差一點就完美破案！快看看鑑識解析並觀察透視光束：';
+      }
+
+      const modeName = det.hiddenMode === 'distance' ? '📏 距離反射型' : '🌡️ 溫度感應型';
+      const lightCfg = LIGHT_CONFIGS[state.light];
+      const sensText = det.sensitivity === 1.0 ? '🔋 正常電量 (1.0x)' : '🪫 電量偏低／靈敏度衰減 (0.72x)';
+      const q2Obj = getObjectById(det.q2TargetId);
+      const q3Obj = getObjectById(det.q3ChallengeId);
+
+      fbHidden.innerHTML = `
+        <div><strong>本題真實核心：</strong>${modeName}　｜　<strong>硬體狀態：</strong>${sensText}</div>
+        <div><strong>隨機環境光線：</strong>${lightCfg.icon} ${lightCfg.name}（有效距離倍率：${det.hiddenMode === 'distance' ? lightCfg.distFactor : lightCfg.tempFactor}x）</div>
+      `;
+
+      const q3Reason = det.hiddenMode === 'distance'
+        ? `${q3Obj.name}的反射率為 ${q3Obj.reflect}，在本題光線與電量下的真實觸發距離為 ${det.q3TrueThreshold.toFixed(1)} cm，因此放在 ${det.q3ChallengeDist} cm 處${det.q3CorrectAnswer === 'yes' ? '在範圍內，會打開' : '超出範圍，不會打開'}。`
+        : (det.q3TrueThreshold === 0
+            ? `${q3Obj.name} (${q3Obj.tempLabel}) 沒有高於室溫的熱輻射，溫度感應型完全不會開啟！`
+            : `${q3Obj.name} (${q3Obj.tempLabel}) 在本題條件下的熱感應距離約為 ${det.q3TrueThreshold.toFixed(1)} cm，因此放在 ${det.q3ChallengeDist} cm 處${det.q3CorrectAnswer === 'yes' ? '在範圍內，會打開' : '超出範圍，不會打開'}。`);
+
+      fbDetails.innerHTML = `
+        <div>${ok1 ? '✅' : '❌'} <strong>關卡 1：</strong>正確答案為 <strong>${modeName}</strong>。</div>
+        <div>${ok2 ? '✅' : '❌'} <strong>關卡 2：</strong>${q2Obj.name} 的真實最遠觸發距離為 <strong>${det.q2TrueDist.toFixed(1)} cm</strong>，屬於 <strong>${det.q2Intervals[det.q2CorrectIdx].label}</strong>。</div>
+        <div>${ok3 ? '✅' : '❌'} <strong>關卡 3：</strong>正確答案為 <strong>${det.q3CorrectAnswer === 'yes' ? '會打開' : '不會打開'}</strong>。${q3Reason}</div>
+      `;
+    }
+
+    // ==========================================
+    // 9. 實驗數據紀錄表與 CSV 匯出
+    // ==========================================
+    function recordCurrentTest() {
+      const obj = getObjectById(state.selectedObjId);
+      const lightCfg = LIGHT_CONFIGS[state.light];
+      const modeLabel = state.uiMode === 'distance'
+        ? '距離感應模式'
+        : state.uiMode === 'temperature'
+          ? '溫度感應模式'
+          : '隨機偵探模式';
+
+      state.logs.unshift({
+        mode: modeLabel,
+        object: `${obj.name} (${obj.tempLabel})`,
+        light: lightCfg.name,
+        distance: state.distance.toFixed(1),
+        result: state.isTriggered ? '開蓋' : '未開蓋',
+        triggered: state.isTriggered
+      });
+      renderLogs();
+      showToast(`已記錄：${obj.name}｜${state.distance.toFixed(1)} cm｜${state.isTriggered ? '✅ 開蓋' : '❌ 未開蓋'}`);
+    }
+
+    function renderLogs() {
+      const tbody = document.getElementById('log-tbody');
+      document.getElementById('log-count').textContent = `${state.logs.length} 筆`;
+
+      if (state.logs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-5 text-center text-slate-400 text-xs">
+              尚未有實驗紀錄，請移動物品並點擊上方「📌 記錄測試」開始蒐集數據！
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = state.logs.map((log, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-3 font-bold text-slate-400">${state.logs.length - i}</td>
+          <td class="py-2 px-3 font-bold text-slate-700">${log.mode}</td>
+          <td class="py-2 px-3 font-medium text-slate-800">${log.object}</td>
+          <td class="py-2 px-3 text-slate-600">${log.light}</td>
+          <td class="py-2 px-3 font-extrabold text-teal-700 tabular-nums">${log.distance}</td>
+          <td class="py-2 px-3 font-bold ${log.triggered ? 'text-rose-600' : 'text-slate-500'}">
+            ${log.triggered ? '✅ 開蓋' : '❌ 未開蓋'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function clearLogs() {
+      if (state.logs.length === 0) {
+        showToast('目前沒有可清除的紀錄');
+        return;
+      }
+      state.logs = [];
+      renderLogs();
+      showToast('已清除所有實驗紀錄');
+    }
+
+    function exportCSV() {
+      if (state.logs.length === 0) {
+        showToast('請先記錄至少 1 筆測試再匯出 CSV');
+        return;
+      }
+      const headers = ['編號', '模式', '測試物品(溫度)', '環境光線', '距離(cm)', '是否開蓋'];
+      const rows = [...state.logs].reverse().map((log, idx) => [
+        idx + 1, log.mode, log.object, log.light, log.distance, log.result
+      ]);
+      const csvContent = '\uFEFF' + [headers, ...rows]
+        .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '智慧垃圾桶紅外線實驗紀錄.csv';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('已匯出 CSV（含 UTF-8 BOM），可直接用 Excel 開啟！');
+    }
+
+    // ==========================================
+    // 10. 彈窗與吐司通知
+    // ==========================================
+    function toggleHintModal(show) {
+      document.getElementById('hint-modal').classList.toggle('hidden', !show);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
